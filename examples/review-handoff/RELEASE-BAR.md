@@ -1,0 +1,16 @@
+# Review Handoff release bar
+
+A demo passing does not make a workflow ready for customers. Record the exact source revision, environment, run time, denominator, failed cases and evidence for each gate. Unknown is not a pass. Keep this with the existing release review, not a new tracker.
+
+| Stage | Evidence required to advance |
+|---|---|
+| Sample | First-time visitor can explain queued versus accepted, recover a stall, see that a stale reply did not advance the task, and acknowledge the result. Verify the real browser at 320 px and desktop, keyboard-only, zoom, visible focus, and announced status. Label samples and screenshots; no claims about provider reliability. |
+| Internal read-only pilot | On a throwaway repo, actual Codex and Claude sessions complete one review for a pinned revision. Evidence distinguishes dispatch, explicit reviewer acceptance, result, and human decision. Verify timeout, restart, duplicate and out-of-order receipt, disconnected reviewer, and renewal/retry. A late or duplicate receipt must never advance the wrong attempt. Check unchanged repository state and no automatic writes, approvals, or paid fallback. |
+| Outside beta | Five opted-in outside builders who already use both tools. At least 4 of 5 complete a first real review unassisted, with a target median of 10 minutes or less among completions and all failures reported separately. At least 3 of 5 run another real review within seven days. Report cohort counts, not market-wide reliability. Record time to first review, manual interventions, and cost per completed handoff, including failed attempts. |
+| Public rollout | Verify the actual public journey, provider access boundary, supported platforms and version-bound release independently. Prove workspace isolation and authenticated origin using a supported transport before any multi-team or private-data claim. Record a kill switch or reversible containment, on-call owner and support route. Set an error budget and review it on live traffic before widening access. |
+
+**Initial reliability target, not a claim:** in the first controlled 100 eligible real pilot handoffs, target at least 99 reaching a visible, correct result or explicit recoverable failure within the documented timeout, with zero silent loss, duplicate-completion, unauthorized action, or cross-workspace disclosure. Track successful reviews separately from visible failures, never exclude admitted failed jobs, and report retry and operator intervention rates. No broad availability claim from that small sample. Rollout stops on any silent loss, wrong-revision result, unauthorized action, or cross-workspace disclosure.
+
+The sample covers selected UI/state assertions only. Production sender authentication, durable retry across restart, exact-head independent review, actual provider receipts, outside use and repeat use are separate evidence. Existing protocol limitations and release holds remain in force.
+
+References: [Agent Relay onboarding](https://agentrelay.com/docs/agents), [Google SRE guidance on service-level objectives](https://sre.google/workbook/implementing-slos/), and [W3C WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/). Targets above are Nymrel's proposed pilot gates, not competitor benchmarks.
