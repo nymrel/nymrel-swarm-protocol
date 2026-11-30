@@ -5,11 +5,12 @@
 </style>
 <main><div class="kicker">Nymrel · Interactive sample</div><h1>Hand off the review.<br>See it come back.</h1><p>Follow one Codex → Claude code review from request to result. If a handoff stalls, retry the same task and keep the history.</p><p class="muted">Fictional example. No account, repository, or AI service is connected. Nothing is sent or merged.</p>
 <section class="panel" aria-labelledby="heading"><div class="kicker">Sample task · Review a formatting change</div><h2 id="heading" aria-live="polite">Ready to send</h2><p id="detail">Codex has a sample change ready for review.</p>
-<div class="bar"><button id="go">Send sample review</button><button id="stall" class="secondary" hidden>Simulate a stalled handoff</button><button id="reset" class="secondary" hidden>Start over</button></div></section>
+<div class="bar"><button id="go">Send sample review</button><button id="stall" class="secondary" hidden>Simulate a stalled handoff</button><button id="late" class="secondary" hidden>Simulate a late reply</button><button id="reset" class="secondary" hidden>Start over</button></div><p id="notice" role="status"></p></section>
 <section class="panel" aria-labelledby="logtitle"><h2 id="logtitle">Handoff history</h2><p id="empty" class="muted">No activity yet.</p><ol id="log"></ol></section>
 </main>
 <script>
-function next(s,a) {
+function next(s,a,originAttempt) {
+  if ((a==='accept'||a==='review') && originAttempt!==s.attempt) return s;
   const steps=[['idle','send','sent'],['sent','accept','accepted'],['sent','stall','stalled'],['stalled','retry','sent'],['accepted','review','reviewed'],['reviewed','confirm','done']];
   const row=steps.find(x=>x[0]===s.stage&&x[1]===a);
   if(!row)return s;
@@ -18,7 +19,7 @@ function next(s,a) {
 const initial=()=>({stage:'idle',attempt:0,events:[]});
 function checks(){
  const assert=(b)=>{if(!b)throw Error('Handoff contract failed')};
- const run=(...actions)=>actions.reduce(next,initial());
+ const run=(...actions)=>actions.reduce((s,a)=>next(s,a,s.attempt),initial());
  assert(run('send','accept','review','confirm').stage==='done');
  assert(run('send','stall').stage==='stalled');
  assert(run('send','stall','review').stage==='stalled');
@@ -28,7 +29,14 @@ function checks(){
  assert(run('send','accept','review').stage==='reviewed');
  assert(run('send','send','accept').attempt===1);
  assert(run('send','accept','review','confirm','retry').stage==='done');
- return 9;
+ const retry=run('send','stall','retry');
+ assert(next(retry,'accept',1)===retry);
+ assert(next(retry,'accept')===retry);
+ const accepted=next(retry,'accept',2);
+ assert(next(accepted,'review',1)===accepted);
+ assert(next(accepted,'review',2).stage==='reviewed');
+ assert(next(accepted,'accept',2)===accepted);
+ return 14;
 }
 checks();
 let s=initial();
@@ -45,10 +53,11 @@ const el=id=>document.getElementById(id);
 function render(){
  const [title,detail,label]=copy[s.stage];el('heading').textContent=title;el('detail').textContent=detail;
  const go=el('go');go.hidden=!label;go.textContent=label;
- el('stall').hidden=s.stage!=='sent';el('reset').hidden=s.stage==='idle';el('empty').hidden=!!s.events.length;
+ el('stall').hidden=s.stage!=='sent';el('reset').hidden=s.stage==='idle';el('late').hidden=!(s.stage==='sent'&&s.attempt>1);el('empty').hidden=!!s.events.length;
  el('log').replaceChildren(...s.events.map(e=>{const li=document.createElement('li');li.textContent='Attempt '+e.attempt+': '+labels[e.action];return li}));
 }
-el('go').addEventListener('click',()=>{s=next(s,copy[s.stage][3]);render();if(s.stage==='done')el('reset').focus()});
+el('go').addEventListener('click',()=>{el('notice').textContent='';s=next(s,copy[s.stage][3],s.attempt);render();if(s.stage==='done')el('reset').focus()});
 el('stall').addEventListener('click',()=>{s=next(s,'stall');render();el('go').focus()});
-el('reset').addEventListener('click',()=>{s=initial();render();el('go').focus()});render();
+el('late').addEventListener('click',()=>{const earlier=s.attempt-1; s=next(s,'accept',earlier);render();el('notice').textContent='Ignored a reply from attempt '+earlier+'. Attempt '+s.attempt+' is still waiting.';});
+el('reset').addEventListener('click',()=>{el('notice').textContent='';s=initial();render();el('go').focus()});render();
 </script></html>
