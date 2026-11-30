@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { parse } = require('yaml');
 
 const root = path.resolve(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -24,11 +25,10 @@ function actionReferences(document) {
 }
 
 function runsPinnedWorkflowAudit(securityJob) {
-  if (/^    if:/m.test(securityJob)) return false;
-  const steps = securityJob.split(/^      - /m).slice(1);
-  const usesAudit = /^(?: {8})?uses:[ \t]+zizmorcore\/zizmor-action@[0-9a-f]{40}(?:[ \t]+#.*)?[ \t]*\r?$/m;
-  const audits = steps.filter((step) => usesAudit.test(step));
-  return audits.length === 1 && !/^(?: {8})?if:/m.test(audits[0]);
+  if (!securityJob || Object.hasOwn(securityJob, 'if') || !Array.isArray(securityJob.steps)) return false;
+  const audits = securityJob.steps.filter((step) => step?.uses?.startsWith('zizmorcore/zizmor-action@'));
+  return audits.length === 1 && !Object.hasOwn(audits[0], 'if')
+    && /^zizmorcore\/zizmor-action@[0-9a-f]{40}$/.test(audits[0].uses);
 }
 
 test('runtime support includes only maintained Node and Python boundaries', () => {
@@ -101,7 +101,7 @@ test('workflow execution is immutable, least privilege, and fail closed', () => 
   ]));
   assert.ok(workflow.includes('npm run audit'));
   assert.ok(workflow.includes('npm run audit:prod'));
-  assert.ok(runsPinnedWorkflowAudit(job('security')), 'the security job must run the pinned workflow audit');
+  assert.ok(runsPinnedWorkflowAudit(parse(workflow).jobs.security), 'the security job must run the pinned workflow audit');
   assert.equal(/^\s*cache:\s*(?:npm|pip)\s*$/m.test(workflow), false);
   assert.equal(/continue-on-error|\|\|\s*true|\|\|\s*echo/.test(workflow), false);
 });
@@ -110,14 +110,16 @@ test('the workflow audit must execute on each security run', () => {
   const pin = '1'.repeat(40);
   const step = '      - name: Workflow audit\n        uses: zizmorcore/zizmor-action@' + pin;
   const security = '  security:\n    runs-on: ubuntu-latest\n    steps:\n' + step;
-  assert.ok(runsPinnedWorkflowAudit(security));
+  assert.ok(runsPinnedWorkflowAudit(parse(security).security));
   for (const disabled of [
     security.replace('uses:', '# uses:'),
     security.replace('    runs-on:', '    if: false\n    runs-on:'),
+    security.replace('    runs-on:', '    "if" : false\n    runs-on:'),
     security.replace('        uses:', '        if: false\n        uses:'),
+    security.replace('        uses:', '        if : false\n        uses:'),
     security.replace(step, '      - if: false\n        uses: zizmorcore/zizmor-action@' + pin),
     security.replace(pin, 'v0.9.2'),
   ]) {
-    assert.equal(runsPinnedWorkflowAudit(disabled), false);
+    assert.equal(runsPinnedWorkflowAudit(parse(disabled).security), false);
   }
 });
