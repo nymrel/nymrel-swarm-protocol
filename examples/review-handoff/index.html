@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Try a sample agent-to-agent code review handoff without connecting a repository."><title>Review Handoff · Nymrel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f5;color:#1e2923;font:16px/1.55 system-ui,sans-serif}main{width:min(100% - 32px,760px);margin:clamp(28px,8vw,88px) auto}h1{font-size:clamp(2.3rem,7vw,4rem);line-height:1;letter-spacing:-.06em;margin:.35em 0}h2{margin:.45em 0}p{max-width:62ch}.kicker{color:#395e46;text-transform:uppercase;font-weight:800;letter-spacing:.13em;font-size:.8rem}.panel{background:#fff;border:1px solid #d7ded5;border-radius:20px;padding:clamp(16px,5vw,30px);margin:24px 0}.bar{display:flex;gap:12px;flex-wrap:wrap}button{font:inherit;font-weight:750;min-height:48px;padding:8px 16px;border-radius:10px;border:1px solid #375746;background:#284a38;color:white;cursor:pointer}button.secondary{background:white;color:#284a38}button:focus-visible{outline:3px solid #936400;outline-offset:3px}button[hidden]{display:none}li{padding:.35em}code{overflow-wrap:anywhere}.muted{color:#4c6053}
+</style>
+<main><div class="kicker">Nymrel · Interactive sample</div><h1>Hand off the review.<br>See it come back.</h1><p>Follow one Codex → Claude code review from request to result. If a handoff stalls, retry the same task and keep the history.</p><p class="muted">Fictional example. No account, repository, or AI service is connected. Nothing is sent or merged.</p>
+<section class="panel" aria-labelledby="heading"><div class="kicker">Sample task · Review a formatting change</div><h2 id="heading" aria-live="polite">Ready to send</h2><p id="detail">Codex has a sample change ready for review.</p>
+<div class="bar"><button id="go">Send sample review</button><button id="stall" class="secondary" hidden>Simulate a stalled handoff</button><button id="reset" class="secondary" hidden>Start over</button></div></section>
+<section class="panel" aria-labelledby="logtitle"><h2 id="logtitle">Handoff history</h2><p id="empty" class="muted">No activity yet.</p><ol id="log"></ol></section>
+</main>
+<script>
+function next(s,a) {
+  const steps=[['idle','send','sent'],['sent','accept','accepted'],['sent','stall','stalled'],['stalled','retry','sent'],['accepted','review','reviewed'],['reviewed','confirm','done']];
+  const row=steps.find(x=>x[0]===s.stage&&x[1]===a);
+  if(!row)return s;
+  return {stage:row[2],attempt:s.attempt+(a==='send'||a==='retry'?1:0),events:[...s.events,{action:a,attempt:s.attempt+(a==='send'||a==='retry'?1:0)}]};
+}
+const initial=()=>({stage:'idle',attempt:0,events:[]});
+function checks(){
+ const assert=(b)=>{if(!b)throw Error('Handoff contract failed')};
+ const run=(...actions)=>actions.reduce(next,initial());
+ assert(run('send','accept','review','confirm').stage==='done');
+ assert(run('send','stall').stage==='stalled');
+ assert(run('send','stall','review').stage==='stalled');
+ assert(run('send','stall','retry').attempt===2);
+ assert(run('send','stall','retry','accept','review','confirm').events.length===6);
+ assert(run('send','accept','confirm').stage==='accepted');
+ assert(run('send','accept','review').stage==='reviewed');
+ assert(run('send','send','accept').attempt===1);
+ assert(run('send','accept','review','confirm','retry').stage==='done');
+ return 9;
+}
+checks();
+let s=initial();
+const copy={
+ idle:['Ready to send','Codex has a sample change ready for review.','Send sample review','send'],
+ sent:['Waiting for Claude','The request is on the record. It is not accepted yet.','Simulate Claude accepting','accept'],
+ stalled:['Handoff stalled','No one accepted this attempt. Retry the same task without losing its history.','Retry same task','retry'],
+ accepted:['Claude accepted','The reviewer has picked up the request. No review result yet.','Show sample review','review'],
+ reviewed:['Review returned','Sample result: two checks passed. One change requested: cover empty input. No repository action will run.','Acknowledge review','confirm'],
+ done:['Review acknowledged','The result and decision remain in the history. No merge or deployment occurred.','','']
+};
+const labels={send:'Codex queued the review',accept:'Claude accepted the review',stall:'No acceptance recorded',retry:'Retried the same review',review:'Claude returned sample findings and test results',confirm:'Human acknowledged the review'};
+const el=id=>document.getElementById(id);
+function render(){
+ const [title,detail,label]=copy[s.stage];el('heading').textContent=title;el('detail').textContent=detail;
+ const go=el('go');go.hidden=!label;go.textContent=label;
+ el('stall').hidden=s.stage!=='sent';el('reset').hidden=s.stage==='idle';el('empty').hidden=!!s.events.length;
+ el('log').replaceChildren(...s.events.map(e=>{const li=document.createElement('li');li.textContent='Attempt '+e.attempt+': '+labels[e.action];return li}));
+}
+el('go').addEventListener('click',()=>{s=next(s,copy[s.stage][3]);render();if(s.stage==='done')el('reset').focus()});
+el('stall').addEventListener('click',()=>{s=next(s,'stall');render();el('go').focus()});
+el('reset').addEventListener('click',()=>{s=initial();render();el('go').focus()});render();
+</script></html>
