@@ -93,7 +93,8 @@ test('workflow execution is immutable, least privilege, and fail closed', () => 
   ]));
   assert.ok(workflow.includes('npm run audit'));
   assert.ok(workflow.includes('npm run audit:prod'));
-  assert.ok(workflow.includes('zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd'));
+  const auditSteps = actionReferences(job('security')).filter(({ action }) => action === 'zizmorcore/zizmor-action');
+  assert.equal(auditSteps.length, 1, 'the security job must run the pinned workflow audit');
   assert.equal(/^\s*cache:\s*(?:npm|pip)\s*$/m.test(workflow), false);
   assert.equal(/continue-on-error|\|\|\s*true|\|\|\s*echo/.test(workflow), false);
 });
